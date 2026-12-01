@@ -1,6 +1,6 @@
 # CapFleet: AI agents that cannot overspend
 
-**Live demo:** https://georgeonweb3.github.io/capfleet/ · **Video:** _link after upload_ · **Chain:** Base Sepolia (84532)
+**Live demo:** https://georgeonweb3.github.io/capfleet/ · **Video:** https://www.youtube.com/watch?v=A_vBCUv0u6k · **Chain:** Base Sepolia (84532)
 
 A fleet of AI agents that cannot overspend, even when one turns hostile. Every spend is enforced by deterministic on-chain caps, proven by a live attack run:
 

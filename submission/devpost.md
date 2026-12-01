@@ -8,7 +8,7 @@ AI agents that cannot overspend, even when one turns hostile.
 
 ## What it does
 
-**Live demo:** https://georgeonweb3.github.io/capfleet/ · **Repo:** https://github.com/georgeonweb3/capfleet · **Video:** _YouTube link_
+**Live demo:** https://georgeonweb3.github.io/capfleet/ · **Repo:** https://github.com/georgeonweb3/capfleet · **Video:** https://www.youtube.com/watch?v=A_vBCUv0u6k
 
 A procurement agent holds a real registered key, a $50 per-transaction cap, and a $200 daily mandate. It gets compromised and tries to pull $881 out of a $1,000 treasury: a $500 overspend, a recipient swap to the attacker's wallet, a category hop, a replay of an approved payment, eight $30 split spends, a reservation race, and two attempts to raise its own caps.
 
