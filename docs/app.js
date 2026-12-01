@@ -145,7 +145,8 @@ async function init() {
   renderLiveEvents();
   $("runAttack").addEventListener("click", runReplay);
   // Auto-run once so a judge landing here sees the moment without hunting for the button.
-  setTimeout(runReplay, 900);
+  // Skipped with ?static (used for clean section captures).
+  if (!location.search.includes("static")) setTimeout(runReplay, 900);
 }
 
 init();
