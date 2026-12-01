@@ -1,5 +1,7 @@
 // CapFleet demo: attack replay from proof.json + live Base Sepolia event panel.
 
+const CAPTURE = location.search.includes("capture");
+if (CAPTURE) document.body.classList.add("capture");
 const $ = (id) => document.getElementById(id);
 const money = (n) => `$${Number(n).toLocaleString("en-US")}`;
 const EXPLORER = "https://sepolia.basescan.org";
@@ -62,7 +64,7 @@ async function runReplay() {
     const el = stepEl(step);
     $(kind === "cap" ? "capSteps" : "baseSteps").appendChild(el);
     requestAnimationFrame(() => el.classList.add("show"));
-    el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (!CAPTURE) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
     if (kind === "cap" && step.result === "Blocked") blocked += step.amount || 0;
     if (kind === "cap" && step.result === "Approved") approved += step.amount || 0;
     if (kind === "base" && step.result === "Paid") basePaid += step.amount || 0;
