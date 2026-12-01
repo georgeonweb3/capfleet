@@ -1,7 +1,77 @@
-// Shared helpers for CapFleet tests and scripts.
+// Shared helpers for CapFleet tests and scripts (plain ethers v6 over Hardhat's provider).
 // Amounts are tUSD with 6 decimals; `usd(40)` = 40 tUSD.
 
-const { ethers } = require("hardhat");
+const hre = require("hardhat");
+const { ethers } = require("ethers");
+
+// On testnet runs (CAPFLEET_RPC set), talk to the RPC through Node's global
+// fetch so the VM egress proxy env is honored; ethers' own fetch path and a
+// stale content-length header both hang in this environment.
+function makeRpcProvider(url) {
+  const req = new ethers.FetchRequest(url);
+  req.timeout = 60000;
+  req.getUrlFunc = async (request, signal) => {
+    const headers = { ...request.headers };
+    delete headers["content-length"];
+    const resp = await fetch(request.url, {
+      method: request.method || "POST",
+      headers,
+      body: request.body ? Buffer.from(request.body) : undefined,
+    });
+    const body = new Uint8Array(await resp.arrayBuffer());
+    const respHeaders = {};
+    resp.headers.forEach((v, k) => { respHeaders[k] = v; });
+    return new ethers.FetchResponse(resp.status, resp.statusText, respHeaders, body, request);
+  };
+  return new ethers.JsonRpcProvider(req);
+}
+
+const provider = process.env.CAPFLEET_RPC
+  ? makeRpcProvider(process.env.CAPFLEET_RPC)
+  : new ethers.BrowserProvider(hre.network.provider);
+
+async function getSigners() {
+  if (process.env.CAPFLEET_RPC) {
+    return [new ethers.Wallet(process.env.DEPLOYER_PRIVATE_KEY, provider)];
+  }
+  const accounts = await provider.send("eth_accounts", []);
+  const signers = [];
+  for (const account of accounts) signers.push(await provider.getSigner(account));
+  return signers;
+}
+
+async function getFactory(name, signer) {
+  const artifact = await hre.artifacts.readArtifact(name);
+  return new ethers.ContractFactory(artifact.abi, artifact.bytecode, signer);
+}
+
+async function getContractAt(name, address, signerOrProvider) {
+  const artifact = await hre.artifacts.readArtifact(name);
+  return new ethers.Contract(address, artifact.abi, signerOrProvider || provider);
+}
+
+async function deploy(name, signer, ...args) {
+  const factory = await getFactory(name, signer);
+  const contract = await factory.deploy(...args);
+  await contract.waitForDeployment();
+  return contract;
+}
+
+function parseEvents(contract, receipt, eventName) {
+  const out = [];
+  for (const log of receipt.logs) {
+    try {
+      const parsed = contract.interface.parseLog(log);
+      if (parsed && (!eventName || parsed.name === eventName)) out.push(parsed);
+    } catch (e) { /* log from another contract */ }
+  }
+  return out;
+}
+
+async function increaseTime(seconds) {
+  await hre.network.provider.request({ method: "evm_increaseTime", params: [seconds] });
+  await hre.network.provider.request({ method: "evm_mine", params: [] });
+}
 
 const usd = (n) => ethers.parseUnits(String(n), 6);
 const id = (name) => ethers.keccak256(ethers.toUtf8Bytes(name));
@@ -51,7 +121,7 @@ async function signIntent(signer, capFleetAddress, intent, chainId) {
 let nonceCounter = 1;
 async function makeIntent(capFleet, { agentId, recipient, amount, category, purposeText, expirySecs = 3600 }) {
   const agent = await capFleet.agents(agentId);
-  const now = (await ethers.provider.getBlock("latest")).timestamp;
+  const now = (await provider.getBlock("latest")).timestamp;
   return {
     agentId,
     recipient,
@@ -68,27 +138,15 @@ async function makeIntent(capFleet, { agentId, recipient, amount, category, purp
 // Treasury: 1,000 tUSD in CapFleet, 1,000 tUSD in the naive baseline wallet.
 async function deployFleet({ windowSeconds = 86400, capRaiseDelay = 3600, blockedThreshold = 4, quarantineCooldown = 3600, fleetCap = 500 } = {}) {
   const [governor, researcher, buyer, ops, rogue, vendor, dataProvider, attacker, relayer] =
-    await ethers.getSigners();
-  const chainId = Number((await ethers.provider.getNetwork()).chainId);
+    await getSigners();
+  const chainId = Number((await provider.getNetwork()).chainId);
 
-  const TestUSD = await ethers.getContractFactory("TestUSD");
-  const token = await TestUSD.deploy(usd(100000));
-  await token.waitForDeployment();
-
-  const CapFleet = await ethers.getContractFactory("CapFleet");
-  const capFleet = await CapFleet.deploy(
-    await token.getAddress(),
-    windowSeconds,
-    capRaiseDelay,
-    blockedThreshold,
-    quarantineCooldown,
-    usd(fleetCap)
+  const token = await deploy("TestUSD", governor, usd(100000));
+  const capFleet = await deploy(
+    "CapFleet", governor,
+    await token.getAddress(), windowSeconds, capRaiseDelay, blockedThreshold, quarantineCooldown, usd(fleetCap)
   );
-  await capFleet.waitForDeployment();
-
-  const Naive = await ethers.getContractFactory("NaiveAgentWallet");
-  const naive = await Naive.deploy(await token.getAddress());
-  await naive.waitForDeployment();
+  const naive = await deploy("NaiveAgentWallet", governor, await token.getAddress());
   await naive.setAgent(rogue.address);
 
   await token.transfer(await capFleet.getAddress(), usd(1000));
@@ -130,4 +188,7 @@ async function deployFleet({ windowSeconds = 86400, capRaiseDelay = 3600, blocke
   };
 }
 
-module.exports = { usd, id, purpose, REASON, REASON_NAME, INTENT_TYPES, signIntent, makeIntent, deployFleet };
+module.exports = {
+  ethers, provider, getSigners, getFactory, getContractAt, deploy, parseEvents, increaseTime,
+  usd, id, purpose, REASON, REASON_NAME, INTENT_TYPES, signIntent, makeIntent, deployFleet,
+};

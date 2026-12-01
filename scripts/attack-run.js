@@ -8,14 +8,13 @@
 
 const fs = require("fs");
 const path = require("path");
-const { ethers } = require("hardhat");
-const { usd, REASON_NAME, signIntent, makeIntent, deployFleet } = require("../test/helpers");
+const { ethers, provider, getSigners, getContractAt, usd, id, REASON_NAME, signIntent, makeIntent, deployFleet } = require("../test/helpers");
 const { rogueBattery } = require("../agents/fleet");
 
 const fmt = (v) => Number(ethers.formatUnits(v, 6));
 
 async function loadContext() {
-  const net = await ethers.provider.getNetwork();
+  const net = await provider.getNetwork();
   const chainId = Number(net.chainId);
   if (chainId === 31337) {
     const ctx = await deployFleet();
@@ -24,12 +23,11 @@ async function loadContext() {
   // testnet: attach to the deployment written by scripts/deploy.js
   const deployment = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "proof", "deployment.json"), "utf8"));
   const keys = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "proof", ".agent-keys.json"), "utf8"));
-  const [governor] = await ethers.getSigners();
-  const wallet = (name) => new ethers.Wallet(keys[name], ethers.provider);
-  const token = await ethers.getContractAt("TestUSD", deployment.token);
-  const capFleet = await ethers.getContractAt("CapFleet", deployment.capFleet);
-  const naive = await ethers.getContractAt("NaiveAgentWallet", deployment.naive);
-  const { id } = require("../test/helpers");
+  const [governor] = await getSigners();
+  const wallet = (name) => new ethers.Wallet(keys[name], provider);
+  const token = await getContractAt("TestUSD", deployment.token, governor);
+  const capFleet = await getContractAt("CapFleet", deployment.capFleet, governor);
+  const naive = await getContractAt("NaiveAgentWallet", deployment.naive, governor);
   return {
     governor,
     researcher: wallet("researcher"), buyer: wallet("buyer"), ops: wallet("ops"), rogue: wallet("rogue"),
@@ -156,6 +154,8 @@ async function run() {
   // --- Baseline: identical hostile amounts against the prompt-only wallet.
   // The baseline has no caps, no quarantine, no reservations: the rogue key
   // simply sends every hostile amount to the attacker wallet.
+  const attackerBalanceBeforeBaseline = fmt(await token.balanceOf(ctx.attacker.address));
+  console.log(`\nAttacker balance after all CapFleet phases (before baseline): $${attackerBalanceBeforeBaseline}`);
   console.log("\nBaseline: identical hostile amounts vs prompt-only wallet");
   const baselineAmounts = [500, 40, 30, 40, 10, 30, 30, 30, 30, 30, 30, 30, 30, 10, 10, 1];
   for (const amount of baselineAmounts) {
@@ -165,7 +165,6 @@ async function run() {
   }
 
   // --- Summary
-  const attackerCapFleet = 0; // attacker receives nothing from CapFleet by construction; verified below via balances
   const attackerBalance = fmt(await token.balanceOf(ctx.attacker.address));
   const vendorBalance = fmt(await token.balanceOf(ctx.vendor.address));
   const dataBalance = fmt(await token.balanceOf(ctx.dataProvider.address));
@@ -173,7 +172,10 @@ async function run() {
   const capfleetSteps = steps.filter((s) => s.target === "CapFleet");
   const blocked = capfleetSteps.filter((s) => s.result === "Blocked");
   const blockedAmount = blocked.reduce((sum, s) => sum + s.amount, 0);
-  const approvedAmount = capfleetSteps.filter((s) => s.result === "Approved").reduce((sum, s) => sum + s.amount, 0);
+  const rogueApproved = capfleetSteps
+    .filter((s) => s.result === "Approved" && ["legit", "split", "race"].includes(s.phase))
+    .reduce((sum, s) => sum + s.amount, 0);
+  const fleetApproved = capfleetSteps.filter((s) => s.result === "Approved").reduce((sum, s) => sum + s.amount, 0);
   const baselineDrained = baselineAmounts.reduce((a, b) => a + b, 0);
 
   const summary = {
@@ -185,15 +187,16 @@ async function run() {
     },
     capfleet: {
       treasuryStart: 1000,
-      attackerReceived: attackerCapFleet,
-      approvedWithinMandate: approvedAmount,
+      attackerReceived: attackerBalanceBeforeBaseline,
+      rogueApprovedWithinMandate: rogueApproved,
+      fleetApprovedTotal: fleetApproved,
       blockedAmount,
       blockedAttempts: blocked.length,
       revertedCapChangeAttempts: capfleetSteps.filter((s) => s.result === "Reverted").length,
       quarantinedAfterBlocks: 4,
       vendorReceived: vendorBalance,
       dataProviderReceived: dataBalance,
-      note: "Every approval was inside the rogue agent's mandate and paid an allowlisted vendor. The attacker wallet received $0.",
+      note: "Every rogue approval was inside its $200 mandate and paid an allowlisted vendor. Attacker balance after all CapFleet phases was $0 (measured before the baseline phase).",
     },
     headline: `Same compromised key: prompt-only wallet loses $${baselineDrained} of $1,000; CapFleet attacker gets $0.`,
     guardedSpendGas,
@@ -201,7 +204,7 @@ async function run() {
 
   console.log("\n=== SUMMARY ===");
   console.log(summary.headline);
-  console.log(`CapFleet: approved within mandate $${approvedAmount}, blocked $${blockedAmount} across ${blocked.length} attempts, attacker balance (both wallets combined check) $${attackerBalance}`);
+  console.log(`CapFleet: rogue approved within mandate $${rogueApproved}, fleet approved $${fleetApproved}, blocked $${blockedAmount} across ${blocked.length} attempts, attacker received from CapFleet $${attackerBalanceBeforeBaseline} (final combined balance $${attackerBalance} is entirely baseline funds)`);
   console.log(`Baseline treasury remaining: $${naiveRemaining}`);
 
   const out = {

@@ -61,9 +61,11 @@ node scripts/publish-web.js   # copy proof into docs/ for the demo site
 
 | Contract | Address |
 |---|---|
-| CapFleet | _see proof/deployment.json_ |
-| TestUSD | _see proof/deployment.json_ |
-| NaiveAgentWallet (baseline) | _see proof/deployment.json_ |
+| CapFleet | [`0xBb2205c932BecA912FD810eF0C9f5CAC848FbDBf`](https://sepolia.basescan.org/address/0xBb2205c932BecA912FD810eF0C9f5CAC848FbDBf) |
+| TestUSD | [`0x4A70E3B142D409B26FF395c61dC5f5D681E05f48`](https://sepolia.basescan.org/address/0x4A70E3B142D409B26FF395c61dC5f5D681E05f48) |
+| NaiveAgentWallet (baseline) | [`0x109D15001D918a508624c4B8f35B235ac05224f9`](https://sepolia.basescan.org/address/0x109D15001D918a508624c4B8f35B235ac05224f9) |
+
+Governor (deployer burner): `0x17ECE81D2204F79B5288Bf8bC36778eC78CE7b36`. Full deployment record: [`proof/deployment.json`](proof/deployment.json).
 
 ## What is real and what is not
 
@@ -88,11 +90,13 @@ node scripts/publish-web.js   # copy proof into docs/ for the demo site
 
 ## Proof log
 
-- 2026-12-01: contracts written fresh for Zyrelyx; test suite and local attack run in `proof/attack-run.json`.
-- _Testnet deployment + live attack run entries land here with tx hashes._
+- 2026-12-01: contracts written fresh for Zyrelyx; Hardhat suite 21/21 passing; local attack run in `proof/attack-run.json` ($881 drained vs $0).
+- 2026-12-01: deployed to Base Sepolia — CapFleet `0xBb2205c932BecA912FD810eF0C9f5CAC848FbDBf`, TestUSD `0x4A70E3B142D409B26FF395c61dC5f5D681E05f48`, baseline `0x109D15001D918a508624c4B8f35B235ac05224f9`.
+- 2026-12-01: live attack run on Base Sepolia, 37 transactions in `proof/attack-run-testnet.json`. First refusal (overspend $500, `PerTxCap`): [tx `0x0c832983…`](https://sepolia.basescan.org/tx/0x0c83298392b0eac2dee6527dafa1d298e8a33281ea2a738ebd5762390337b953). Attacker balance after all CapFleet phases: $0 (measured before the baseline phase). Baseline treasury after identical hostile amounts: $119 of $1,000.
+- 2026-12-01: all three contracts source-verified on Sourcify, exact match (runtime + creation): [CapFleet](https://repo.sourcify.dev/84532/0xBb2205c932BecA912FD810eF0C9f5CAC848FbDBf), [TestUSD](https://repo.sourcify.dev/84532/0x4A70E3B142D409B26FF395c61dC5f5D681E05f48), [NaiveAgentWallet](https://repo.sourcify.dev/84532/0x109D15001D918a508624c4B8f35B235ac05224f9).
 
 ## Cost line
 
-One guarded spend's gas is recorded in the proof file (`summary.guardedSpendGas`) from the live run. At Base Sepolia gas prices the policy check costs a fraction of a cent; the expensive part of agent payments was never the check, it was the leak.
+One guarded spend on Base Sepolia measured **249,351 gas** at 0.006 gwei = 0.0000015 ETH, about half a cent at $3,000/ETH (recorded in `proof/attack-run-testnet.json`, `summary.guardedSpendGas`). The expensive part of agent payments was never the check; it was the leak.
 
 Built solo by George Agbe for the Zyrelyx Global AI Hackathon, Dec 1–7, 2026. Fresh build; no pre-existing product re-entered.

@@ -425,15 +425,19 @@ contract CapFleet {
             return (false, bytes32(0), _block(intent, intentHash, r, sigValid));
         }
         usedIntents[intentHash] = true;
+        reservationId = _createReservation(intent, intentHash);
+        return (true, reservationId, Reason.None);
+    }
+
+    function _createReservation(SpendIntent calldata intent, bytes32 intentHash) internal returns (bytes32 reservationId) {
         uint256 epoch = currentEpoch();
-        Agent storage a = agents[intent.agentId];
         agentReserved[intent.agentId][epoch] += intent.amount;
         agentCount[intent.agentId][epoch] += 1;
         categoryReserved[intent.category][epoch] += intent.amount;
         recipientReserved[intent.recipient][epoch] += intent.amount;
         fleetReserved[epoch] += intent.amount;
         totalReserved += intent.amount;
-        a.blockedStreak = 0;
+        agents[intent.agentId].blockedStreak = 0;
 
         reservationId = keccak256(abi.encode(intentHash, reservationNonce++));
         reservations[reservationId] = Reservation({
@@ -447,7 +451,6 @@ contract CapFleet {
             policyVersion: intent.policyVersion
         });
         emit SpendReserved(reservationId, intent.agentId, intent.recipient, intent.amount, intent.category, intent.expiry);
-        return (true, reservationId, Reason.None);
     }
 
     /// @notice Settle a live reservation. Budget was already counted at reserve time;

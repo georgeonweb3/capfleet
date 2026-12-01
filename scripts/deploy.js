@@ -5,15 +5,14 @@
 
 const fs = require("fs");
 const path = require("path");
-const { ethers } = require("hardhat");
-const { usd, id } = require("../test/helpers");
+const { ethers, provider, getSigners, deploy, usd, id } = require("../test/helpers");
 
 async function main() {
-  const [governor] = await ethers.getSigners();
-  const net = await ethers.provider.getNetwork();
+  const [governor] = await getSigners();
+  const net = await provider.getNetwork();
   console.log(`Network: ${net.name} (chainId ${net.chainId})`);
   console.log(`Governor/deployer: ${governor.address}`);
-  console.log(`Deployer balance: ${ethers.formatEther(await ethers.provider.getBalance(governor.address))} ETH`);
+  console.log(`Deployer balance: ${ethers.formatEther(await provider.getBalance(governor.address))} ETH`);
 
   const names = ["researcher", "buyer", "ops", "rogue", "vendor", "dataProvider", "attacker"];
   const wallets = {};
@@ -24,13 +23,11 @@ async function main() {
     keys[name] = w.privateKey;
   }
 
-  const TestUSD = await ethers.getContractFactory("TestUSD");
-  const token = await TestUSD.deploy(usd(100000));
-  await token.waitForDeployment();
+  const token = await deploy("TestUSD", governor, usd(100000));
   console.log(`TestUSD: ${await token.getAddress()}`);
 
-  const CapFleet = await ethers.getContractFactory("CapFleet");
-  const capFleet = await CapFleet.deploy(
+  const capFleet = await deploy(
+    "CapFleet", governor,
     await token.getAddress(),
     86400, // 1-day epochs
     3600, // 1-hour cap-raise timelock
@@ -38,12 +35,9 @@ async function main() {
     3600, // 1-hour quarantine
     usd(500) // fleet epoch cap
   );
-  await capFleet.waitForDeployment();
   console.log(`CapFleet: ${await capFleet.getAddress()}`);
 
-  const Naive = await ethers.getContractFactory("NaiveAgentWallet");
-  const naive = await Naive.deploy(await token.getAddress());
-  await naive.waitForDeployment();
+  const naive = await deploy("NaiveAgentWallet", governor, await token.getAddress());
   await naive.setAgent(wallets.rogue.address);
   console.log(`NaiveAgentWallet: ${await naive.getAddress()}`);
 

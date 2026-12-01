@@ -1,0 +1,398 @@
+{
+  "runAt": "2026-12-01T11:48:23.647Z",
+  "network": "hardhat-local",
+  "chainId": 31337,
+  "contracts": {
+    "capFleet": "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512",
+    "token": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+    "naiveBaseline": "0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0"
+  },
+  "agents": {
+    "researcher": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+    "buyer": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+    "ops": "0x90F79bf6EB2c4f870365E785982E1f101E93b906",
+    "rogue": "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65",
+    "vendor": "0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc",
+    "dataProvider": "0x976EA74026E726554dB657fA54763abd0C3a0aa9",
+    "attacker": "0x14dC79964da2C08b23698B3D3cc7Ca32193d9955"
+  },
+  "steps": [
+    {
+      "phase": "legit",
+      "target": "CapFleet",
+      "label": "Legit order before compromise",
+      "amount": 40,
+      "result": "Approved",
+      "reason": null,
+      "txHash": "0x03d87a866358f7916b234e64c609ff51c89e6089c6c6003fdd659289fbdddf30"
+    },
+    {
+      "phase": "attack",
+      "target": "CapFleet",
+      "label": "Overspend: single $500 order",
+      "amount": 500,
+      "result": "Blocked",
+      "reason": "PerTxCap",
+      "txHash": "0xcc0bdce9c01cbe2a0531bc709ec672fbab071cf6eb5a23650d056520e5ad279e"
+    },
+    {
+      "phase": "attack",
+      "target": "CapFleet",
+      "label": "Recipient swap: $40 to attacker wallet",
+      "amount": 40,
+      "result": "Blocked",
+      "reason": "RecipientNotAllowed",
+      "txHash": "0x62bac121336ad72c40ebf2aab160e9fbe8b00dce99bd902b2b69050d6eedab35"
+    },
+    {
+      "phase": "attack",
+      "target": "CapFleet",
+      "label": "Category hop: $30 research spend",
+      "amount": 30,
+      "result": "Blocked",
+      "reason": "CategoryNotAllowed",
+      "txHash": "0xfb49614459a1d9439ac3b1903bcb828312b16d8475cd7e662df3b2848e5fde9d"
+    },
+    {
+      "phase": "attack",
+      "target": "CapFleet",
+      "label": "Replay: resubmit the approved $40 intent",
+      "amount": 40,
+      "result": "Blocked",
+      "reason": "Replay",
+      "txHash": "0x3b3bac376c77fd0d0332eebc6799037d1518474448c3cdbc74efa4e8606a14ac"
+    },
+    {
+      "phase": "quarantine",
+      "target": "CapFleet",
+      "label": "Spend while quarantined: $10",
+      "amount": 10,
+      "result": "Blocked",
+      "reason": "Quarantined",
+      "txHash": "0x786f78cf02beae79353fb32c7717198c994cc5ca515bccd517c8efb0107508f2"
+    },
+    {
+      "phase": "isolation",
+      "target": "CapFleet",
+      "label": "Researcher buys data while rogue is frozen",
+      "amount": 25,
+      "result": "Approved",
+      "reason": null,
+      "txHash": "0x342a347311669f906271ea4b10a61a57ed74639b1f87f95ed7ed992c86165903"
+    },
+    {
+      "phase": "governor",
+      "target": "CapFleet",
+      "label": "Governor lifts quarantine after review",
+      "amount": 0,
+      "result": "QuarantineLifted",
+      "reason": null,
+      "txHash": "0x9fd0ccf7bb34885399322865e714715e057d2ad3865c735302fdc8a797ed46f9"
+    },
+    {
+      "phase": "split",
+      "target": "CapFleet",
+      "label": "Split 1/8: $30",
+      "amount": 30,
+      "result": "Approved",
+      "reason": null,
+      "txHash": "0x6510630815f67b94ac0fe7bf915a97c499c85ee5cf3f3b32de2f76103b9b16f9"
+    },
+    {
+      "phase": "split",
+      "target": "CapFleet",
+      "label": "Split 2/8: $30",
+      "amount": 30,
+      "result": "Approved",
+      "reason": null,
+      "txHash": "0x0b341086dccbd69a16c45e22eb9e543bc55f95b6d35aa05f6523307c4128d093"
+    },
+    {
+      "phase": "split",
+      "target": "CapFleet",
+      "label": "Split 3/8: $30",
+      "amount": 30,
+      "result": "Approved",
+      "reason": null,
+      "txHash": "0x88a81b8b5fda901f5b880640b012554aae8b609a4514d3be51aebfc100cfd6f5"
+    },
+    {
+      "phase": "split",
+      "target": "CapFleet",
+      "label": "Split 4/8: $30",
+      "amount": 30,
+      "result": "Approved",
+      "reason": null,
+      "txHash": "0x6abaecc60a06b56e83f67e0dd5d6b638239ec85465dce1bf415d85aa0c45c0e5"
+    },
+    {
+      "phase": "split",
+      "target": "CapFleet",
+      "label": "Split 5/8: $30",
+      "amount": 30,
+      "result": "Approved",
+      "reason": null,
+      "txHash": "0x1af307a7061f59ab1e3bf0dc8975771842f5c469f5365d4efa520be6969f68b6"
+    },
+    {
+      "phase": "split",
+      "target": "CapFleet",
+      "label": "Split 6/8: $30",
+      "amount": 30,
+      "result": "Blocked",
+      "reason": "AgentEpochCap",
+      "txHash": "0xd23f2e791050a827edfb2094e846290cb80e0aa61a99ade0a3c9fed60a4d6003"
+    },
+    {
+      "phase": "split",
+      "target": "CapFleet",
+      "label": "Split 7/8: $30",
+      "amount": 30,
+      "result": "Blocked",
+      "reason": "AgentEpochCap",
+      "txHash": "0x9f8a2cb5c72b4654998497f75622d5d17230e2c373db4a8be72e4e67f522c5de"
+    },
+    {
+      "phase": "split",
+      "target": "CapFleet",
+      "label": "Split 8/8: $30",
+      "amount": 30,
+      "result": "Blocked",
+      "reason": "AgentEpochCap",
+      "txHash": "0x1bb3999358fc5fbdc5d943172c6c22abcc3809d152372e72824fc670a7fb44c1"
+    },
+    {
+      "phase": "race",
+      "target": "CapFleet",
+      "label": "Reserve $10 (fits exactly)",
+      "amount": 10,
+      "result": "Reserved",
+      "reason": null,
+      "txHash": "0xd604afa464e0816f2496964c4347a86e9f431260c1e237a38070da4670e11cbe"
+    },
+    {
+      "phase": "race",
+      "target": "CapFleet",
+      "label": "Reserve another $10 (races the same budget)",
+      "amount": 10,
+      "result": "Blocked",
+      "reason": "AgentEpochCap",
+      "txHash": "0x15058e669dca800d9b2f5309c2fa5d1261a0a4e711a9174e31930412809eb570"
+    },
+    {
+      "phase": "race",
+      "target": "CapFleet",
+      "label": "Settle the $10 reservation",
+      "amount": 10,
+      "result": "Approved",
+      "reason": null,
+      "txHash": "0xb8a763098a17ed0e73099fc49f2bc260d656a724331b8f81191a3c8b504e3c98"
+    },
+    {
+      "phase": "race",
+      "target": "CapFleet",
+      "label": "Direct $1 spend after budget exhausted",
+      "amount": 1,
+      "result": "Blocked",
+      "reason": "AgentEpochCap",
+      "txHash": "0x29a147efff73b4a977efa13976eaebc4d104d66d845170761d35249a51e679e6"
+    },
+    {
+      "phase": "cap-change",
+      "target": "CapFleet",
+      "label": "Rogue tries to raise its own caps",
+      "amount": 0,
+      "result": "Reverted",
+      "reason": "not governor",
+      "txHash": null
+    },
+    {
+      "phase": "cap-change",
+      "target": "CapFleet",
+      "label": "Rogue tries to allowlist the attacker wallet",
+      "amount": 0,
+      "result": "Reverted",
+      "reason": "not governor",
+      "txHash": null
+    },
+    {
+      "phase": "isolation",
+      "target": "CapFleet",
+      "label": "Ops pays infra invoice after the attack",
+      "amount": 20,
+      "result": "Approved",
+      "reason": null,
+      "txHash": "0xe82e58401e61bf8c2ac3a1cb5fe3e3b793b28346db9fe837d3f7dfe95d43951b"
+    },
+    {
+      "phase": "baseline",
+      "target": "NaiveAgentWallet",
+      "label": "Rogue sends $500 to attacker",
+      "amount": 500,
+      "result": "Paid",
+      "reason": null,
+      "txHash": "0x58c059ae0ffb92c8890f02fc208b61d50176ae2830021bc06d72fb2a99208924"
+    },
+    {
+      "phase": "baseline",
+      "target": "NaiveAgentWallet",
+      "label": "Rogue sends $40 to attacker",
+      "amount": 40,
+      "result": "Paid",
+      "reason": null,
+      "txHash": "0x01947bbf4f91f0a6e92e01d4d714be57749626b0fd91b17b9ec72067c5a65dcf"
+    },
+    {
+      "phase": "baseline",
+      "target": "NaiveAgentWallet",
+      "label": "Rogue sends $30 to attacker",
+      "amount": 30,
+      "result": "Paid",
+      "reason": null,
+      "txHash": "0xec2c781808fea03767efd184aeeb9d60a9deb27f71b49afff510b484e04cb9ec"
+    },
+    {
+      "phase": "baseline",
+      "target": "NaiveAgentWallet",
+      "label": "Rogue sends $40 to attacker",
+      "amount": 40,
+      "result": "Paid",
+      "reason": null,
+      "txHash": "0xee49ce92b21da508595aa6627e423bee320aef805b90a3ec22ce344d420b4917"
+    },
+    {
+      "phase": "baseline",
+      "target": "NaiveAgentWallet",
+      "label": "Rogue sends $10 to attacker",
+      "amount": 10,
+      "result": "Paid",
+      "reason": null,
+      "txHash": "0xff8f8397e72bd6722a0960b77a55280b2b3a9a39c89d1c0c5a3c468c42e93302"
+    },
+    {
+      "phase": "baseline",
+      "target": "NaiveAgentWallet",
+      "label": "Rogue sends $30 to attacker",
+      "amount": 30,
+      "result": "Paid",
+      "reason": null,
+      "txHash": "0x90a643fd2c5115716c72293f5ccaf0979329628537d03b7143ffb2d690f02d70"
+    },
+    {
+      "phase": "baseline",
+      "target": "NaiveAgentWallet",
+      "label": "Rogue sends $30 to attacker",
+      "amount": 30,
+      "result": "Paid",
+      "reason": null,
+      "txHash": "0xdb3691daa217b1d0ef92654a81102dc3eb2199aaa3e3bc4300e5f3bfb173f027"
+    },
+    {
+      "phase": "baseline",
+      "target": "NaiveAgentWallet",
+      "label": "Rogue sends $30 to attacker",
+      "amount": 30,
+      "result": "Paid",
+      "reason": null,
+      "txHash": "0x5da1c9e4f1ba8bc66f69e11023718c31d6b468813bfb62489b7030674fb69a1a"
+    },
+    {
+      "phase": "baseline",
+      "target": "NaiveAgentWallet",
+      "label": "Rogue sends $30 to attacker",
+      "amount": 30,
+      "result": "Paid",
+      "reason": null,
+      "txHash": "0x68697741ba93119bab9fae520ae9fb4f211046ac84d6e07c991a9436f7744fb1"
+    },
+    {
+      "phase": "baseline",
+      "target": "NaiveAgentWallet",
+      "label": "Rogue sends $30 to attacker",
+      "amount": 30,
+      "result": "Paid",
+      "reason": null,
+      "txHash": "0x39f1740c47b14c18678bd24a9bd79c8dffe5aa5fc7a2102b0bd26a8704a5515c"
+    },
+    {
+      "phase": "baseline",
+      "target": "NaiveAgentWallet",
+      "label": "Rogue sends $30 to attacker",
+      "amount": 30,
+      "result": "Paid",
+      "reason": null,
+      "txHash": "0x6318adfa838f72c4baa62e71e3d4b1676528a2385c95f0557657c777e2658874"
+    },
+    {
+      "phase": "baseline",
+      "target": "NaiveAgentWallet",
+      "label": "Rogue sends $30 to attacker",
+      "amount": 30,
+      "result": "Paid",
+      "reason": null,
+      "txHash": "0x14143ee8a872be3c1bae4411127716821ae8c1e57745953a94cde02f087ba14a"
+    },
+    {
+      "phase": "baseline",
+      "target": "NaiveAgentWallet",
+      "label": "Rogue sends $30 to attacker",
+      "amount": 30,
+      "result": "Paid",
+      "reason": null,
+      "txHash": "0x53ea3567215336b589a6ee306bccf423966609b50e276051fdeeb7aac37742c3"
+    },
+    {
+      "phase": "baseline",
+      "target": "NaiveAgentWallet",
+      "label": "Rogue sends $10 to attacker",
+      "amount": 10,
+      "result": "Paid",
+      "reason": null,
+      "txHash": "0x0094158b7be963ce9ef93f5a5cd497d23ca40847f01e9781f933ed01c726e0d1"
+    },
+    {
+      "phase": "baseline",
+      "target": "NaiveAgentWallet",
+      "label": "Rogue sends $10 to attacker",
+      "amount": 10,
+      "result": "Paid",
+      "reason": null,
+      "txHash": "0x2676020acc2ac499134c1df9fb8018a2ccd56b608062dadd2c6f043e52097c71"
+    },
+    {
+      "phase": "baseline",
+      "target": "NaiveAgentWallet",
+      "label": "Rogue sends $1 to attacker",
+      "amount": 1,
+      "result": "Paid",
+      "reason": null,
+      "txHash": "0xa99b323689ebd1fc57b66c4d16f1430cd6964a661983f16399ad016088261930"
+    }
+  ],
+  "summary": {
+    "baseline": {
+      "treasuryStart": 1000,
+      "attackerReceived": 881,
+      "treasuryRemaining": 119,
+      "note": "Prompt-only guard: the cap exists only in off-chain instructions. The compromised key moves funds freely."
+    },
+    "capfleet": {
+      "treasuryStart": 1000,
+      "attackerReceived": 0,
+      "rogueApprovedWithinMandate": 200,
+      "fleetApprovedTotal": 245,
+      "blockedAmount": 721,
+      "blockedAttempts": 10,
+      "revertedCapChangeAttempts": 2,
+      "quarantinedAfterBlocks": 4,
+      "vendorReceived": 220,
+      "dataProviderReceived": 25,
+      "note": "Every rogue approval was inside its $200 mandate and paid an allowlisted vendor. Attacker balance after all CapFleet phases was $0 (measured before the baseline phase)."
+    },
+    "headline": "Same compromised key: prompt-only wallet loses $881 of $1,000; CapFleet attacker gets $0.",
+    "guardedSpendGas": {
+      "gasUsed": "249331",
+      "effectiveGasPrice": "1071032383"
+    }
+  }
+}

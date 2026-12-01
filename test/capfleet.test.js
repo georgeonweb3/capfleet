@@ -1,6 +1,15 @@
 const { expect } = require("chai");
-const { ethers } = require("hardhat");
-const { usd, REASON, signIntent, makeIntent, deployFleet } = require("./helpers");
+const { ethers, provider, parseEvents, increaseTime, usd, REASON, signIntent, makeIntent, deployFleet } = require("./helpers");
+
+async function expectRevert(promise, messagePart) {
+  try {
+    await promise;
+  } catch (e) {
+    expect(e.message).to.include(messagePart);
+    return;
+  }
+  throw new Error(`expected revert containing "${messagePart}"`);
+}
 
 async function spend(ctx, signer, intent) {
   const sig = await signIntent(signer, await ctx.capFleet.getAddress(), intent, ctx.chainId);
@@ -14,7 +23,11 @@ async function expectBlocked(ctx, signer, intent, reason) {
   const [approved, r] = await ctx.capFleet.connect(ctx.relayer).requestSpend.staticCall(intent, sig);
   expect(approved).to.equal(false);
   expect(Number(r)).to.equal(reason);
-  await expect(ctx.capFleet.connect(ctx.relayer).requestSpend(intent, sig)).to.emit(ctx.capFleet, "SpendBlocked");
+  const tx = await ctx.capFleet.connect(ctx.relayer).requestSpend(intent, sig);
+  const receipt = await tx.wait();
+  const blocked = parseEvents(ctx.capFleet, receipt, "SpendBlocked");
+  expect(blocked.length).to.equal(1);
+  expect(Number(blocked[0].args.reason)).to.equal(reason);
 }
 
 describe("CapFleet — deterministic spend caps", function () {
@@ -31,7 +44,7 @@ describe("CapFleet — deterministic spend caps", function () {
     const before = await ctx.token.balanceOf(ctx.vendor.address);
     const { receipt } = await spend(ctx, ctx.buyer, intent);
     expect(await ctx.token.balanceOf(ctx.vendor.address)).to.equal(before + usd(40));
-    const approved = receipt.logs.filter((l) => l.fragment && l.fragment.name === "SpendApproved");
+    const approved = parseEvents(ctx.capFleet, receipt, "SpendApproved");
     expect(approved.length).to.equal(1);
     const epoch = await ctx.capFleet.currentEpoch();
     const [spent, reserved, count] = await ctx.capFleet.agentUsage(ctx.AGENT.buyer, epoch);
@@ -261,8 +274,7 @@ describe("CapFleet — deterministic spend caps", function () {
     const sig = await signIntent(ctx.buyer, await ctx.capFleet.getAddress(), intent, ctx.chainId);
     const [, reservationId] = await ctx.capFleet.reserve.staticCall(intent, sig);
     await ctx.capFleet.reserve(intent, sig);
-    await ethers.provider.send("evm_increaseTime", [120]);
-    await ethers.provider.send("evm_mine", []);
+    await increaseTime(120);
     await ctx.capFleet.expire(reservationId);
     const epoch = await ctx.capFleet.currentEpoch();
     const [, reserved] = await ctx.capFleet.agentUsage(ctx.AGENT.buyer, epoch);
@@ -281,10 +293,9 @@ describe("CapFleet — deterministic spend caps", function () {
     await ctx.capFleet.setAgentCaps(ctx.AGENT.buyer, usd(80), usd(200), 8);
     agent = await ctx.capFleet.agents(ctx.AGENT.buyer);
     expect(agent.perTxCap).to.equal(usd(10));
-    await expect(ctx.capFleet.executeCapRaise(ctx.AGENT.buyer)).to.be.revertedWith("timelock");
+    await expectRevert(ctx.capFleet.executeCapRaise(ctx.AGENT.buyer), "timelock");
 
-    await ethers.provider.send("evm_increaseTime", [3601]);
-    await ethers.provider.send("evm_mine", []);
+    await increaseTime(3601);
     await ctx.capFleet.executeCapRaise(ctx.AGENT.buyer);
     agent = await ctx.capFleet.agents(ctx.AGENT.buyer);
     expect(agent.perTxCap).to.equal(usd(80));
@@ -292,12 +303,14 @@ describe("CapFleet — deterministic spend caps", function () {
   });
 
   it("only the governor can change caps; the agent cannot raise its own limit", async function () {
-    await expect(
-      ctx.capFleet.connect(ctx.rogue).setAgentCaps(ctx.AGENT.rogue, usd(10000), usd(10000), 100)
-    ).to.be.revertedWith("not governor");
-    await expect(
-      ctx.capFleet.connect(ctx.rogue).setRecipient(ctx.attacker.address, true, usd(10000))
-    ).to.be.revertedWith("not governor");
+    await expectRevert(
+      ctx.capFleet.connect(ctx.rogue).setAgentCaps(ctx.AGENT.rogue, usd(10000), usd(10000), 100),
+      "not governor"
+    );
+    await expectRevert(
+      ctx.capFleet.connect(ctx.rogue).setRecipient(ctx.attacker.address, true, usd(10000)),
+      "not governor"
+    );
   });
 
   it("revocation is instant and kills live reservations", async function () {

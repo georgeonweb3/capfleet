@@ -1,0 +1,25 @@
+{
+  "network": "base-sepolia",
+  "chainId": 84532,
+  "deployedAt": "2026-12-01T11:59:26.436Z",
+  "governor": "0x17ECE81D2204F79B5288Bf8bC36778eC78CE7b36",
+  "token": "0x4A70E3B142D409B26FF395c61dC5f5D681E05f48",
+  "capFleet": "0xBb2205c932BecA912FD810eF0C9f5CAC848FbDBf",
+  "naive": "0x109D15001D918a508624c4B8f35B235ac05224f9",
+  "agents": {
+    "researcher": "0x17d9289228D325eCbED755ccf45fdDa5C8e7C7Cd",
+    "buyer": "0xED2308E8CA98429cc2375F952f7Da1ab71fc900e",
+    "ops": "0x6EdF87dc55A80d9bdDc1BB2D1DC7FfF44013f425",
+    "rogue": "0xD903DadD53407DE1142Cf10BD707a2F14dC01371",
+    "vendor": "0xAeCB8aEf4d1824F1F3A94FDCF3A13cDFf889388c",
+    "dataProvider": "0xCf92232C3B92A7a1A33F19ea9926C191aAaCefBc",
+    "attacker": "0xC88680c201FaC6602035D7Be1F9a9F11C7f26D6F"
+  },
+  "config": {
+    "windowSeconds": 86400,
+    "capRaiseDelay": 3600,
+    "blockedThreshold": 4,
+    "quarantineCooldown": 3600,
+    "fleetEpochCap": 500
+  }
+}
