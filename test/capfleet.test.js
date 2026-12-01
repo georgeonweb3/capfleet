@@ -295,8 +295,12 @@ describe("CapFleet — deterministic spend caps", function () {
     expect(agent.perTxCap).to.equal(usd(10));
     await expectRevert(ctx.capFleet.executeCapRaise(ctx.AGENT.buyer), "timelock");
 
-    await increaseTime(3601);
-    await ctx.capFleet.executeCapRaise(ctx.AGENT.buyer);
+    // Margin past the 3600s delay plus an explicit gas limit: Hardhat's
+    // estimateGas can simulate against a stale pending-block timestamp
+    // after the reverting attempt above, which falsely reverts "timelock"
+    // even when the latest block is already past executeAfter.
+    await increaseTime(3610);
+    await ctx.capFleet.executeCapRaise(ctx.AGENT.buyer, { gasLimit: 200000 });
     agent = await ctx.capFleet.agents(ctx.AGENT.buyer);
     expect(agent.perTxCap).to.equal(usd(80));
     expect(agent.policyVersion).to.equal(3n);
