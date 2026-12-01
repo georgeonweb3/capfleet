@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CapFleet — AI agents that cannot overspend</title>
+<meta name="description" content="A fleet of AI agents that cannot overspend, even when one turns hostile. Every spend is enforced by deterministic on-chain caps. Same compromised key: prompt-only wallet loses $881 of $1,000; CapFleet attacker gets $0." />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <p class="kicker">Zyrelyx Global AI Hackathon · built fresh Dec 1–7, 2026</p>
+    <h1>CapFleet</h1>
+    <p class="tagline">A fleet of AI agents that <strong>cannot overspend</strong>, even when one turns hostile.</p>
+    <p class="worked">
+      Worked example: a compromised procurement agent holding a real registered key tries to extract
+      <strong>$881</strong> from a $1,000 treasury — overspend, recipient swap, category hop, replay,
+      split attack, reservation race, cap-change. Against a prompt-only wallet it succeeds.
+      Against CapFleet the attacker receives <strong>$0</strong>, the rogue agent is auto-quarantined
+      after 4 blocked attempts, and the rest of the fleet keeps working.
+    </p>
+    <div class="scoreboard" role="group" aria-label="Attack run scoreboard">
+      <div class="score bad">
+        <span class="score-num" id="baselineNum">$881</span>
+        <span class="score-label">drained from prompt-only wallet<br />(of $1,000 treasury)</span>
+      </div>
+      <div class="score-vs">vs</div>
+      <div class="score good">
+        <span class="score-num" id="capfleetNum">$0</span>
+        <span class="score-label">received by attacker from CapFleet<br />($721 blocked, $200 approved inside mandate)</span>
+      </div>
+    </div>
+    <div class="cta-row">
+      <button id="runAttack" class="cta primary" type="button">Run the attack</button>
+      <a class="cta" href="#proof">See live chain proof</a>
+      <a class="cta" href="#architecture">Architecture</a>
+    </div>
+    <p class="fineprint">No wallet, no install, no funding step. The replay below is the recorded attack run; every refusal is a real transaction on Base Sepolia.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="replay" aria-labelledby="replay-h">
+    <h2 id="replay-h">The attack run</h2>
+    <p class="lede">One compromised key, two treasuries. Left column: CapFleet's deterministic policy engine. Right column: the same hostile amounts against a wallet whose only guard is an instruction to the model.</p>
+    <div class="totals" aria-live="polite">
+      <div class="total"><span class="total-label">CapFleet: attacker received</span><span class="total-num good" id="totAttackerCap">$0</span></div>
+      <div class="total"><span class="total-label">CapFleet: blocked</span><span class="total-num" id="totBlocked">$0</span></div>
+      <div class="total"><span class="total-label">CapFleet: approved in mandate</span><span class="total-num" id="totApproved">$0</span></div>
+      <div class="total"><span class="total-label">Baseline: attacker received</span><span class="total-num bad" id="totAttackerBase">$0</span></div>
+    </div>
+    <div class="progress"><div id="progressBar"></div></div>
+    <div class="columns">
+      <div class="col">
+        <h3>CapFleet (deterministic caps)</h3>
+        <ol id="capSteps" class="steps"></ol>
+      </div>
+      <div class="col">
+        <h3>Prompt-only baseline</h3>
+        <ol id="baseSteps" class="steps"></ol>
+      </div>
+    </div>
+    <p id="replayVerdict" class="verdict" hidden></p>
+  </section>
+
+  <section id="architecture" aria-labelledby="arch-h">
+    <h2 id="arch-h">Architecture: the model proposes, the contract decides</h2>
+    <p class="safety-owner"><strong>Safety owner:</strong> deterministic Solidity in <code>CapFleet.requestSpend</code> / <code>reserve</code> owns every spend decision. Agents only sign proposals. A compromised key is bound by the same caps, because the caps live in the contract, not in the agent.</p>
+    <ol class="layers">
+      <li><strong>1 · Intent layer.</strong> Agents emit structured, EIP-712-signed <code>SpendIntent</code>s (agent, recipient, amount, category, purpose hash, nonce, expiry, policy version). The model never touches money.</li>
+      <li><strong>2 · Deterministic policy engine.</strong> The contract verifies signature, policy version, recipient allowlist, category permission, then five caps atomically: per-transaction, agent epoch, category epoch, recipient epoch, fleet epoch — plus a velocity cap. Refusals return a reason code and emit <code>SpendBlocked</code>. The refusal is on the record.</li>
+      <li><strong>3 · Reservation accounting.</strong> Multi-step tasks reserve budget first. Reservations count against every cap immediately, so parallel intents cannot race past the same budget, and split attacks hit the same accounting.</li>
+      <li><strong>4 · Settlement.</strong> Only after all checks pass does the contract transfer test USD and emit a receipt hash binding intent + policy version + epoch.</li>
+      <li><strong>5 · Observability + Governor.</strong> Every approval, block, reservation, and quarantine is an event. The human <strong>Fleet Governor</strong> sets caps, approves timelocked raises, reviews quarantines, and can revoke instantly. Cap decreases are instant; raises wait out a timelock, so a compromised governor key cannot instantly raise limits either.</li>
+    </ol>
+    <div class="callouts">
+      <div class="callout"><h3>Auto-quarantine</h3><p>Four consecutive blocked attempts from a valid key freeze the agent automatically. Bad-signature spam does not count, so an outsider cannot grief-quarantine a healthy agent. The fleet keeps working; only the rogue stops.</p></div>
+      <div class="callout"><h3>Fleet isolation</h3><p>Each agent has its own budget inside category and fleet caps. One rogue agent exhausting its $200 mandate cannot starve the researcher or ops agents.</p></div>
+      <div class="callout"><h3>Asymmetric cap changes</h3><p>Decreases and revocations are instant. Raises are timelocked and bump the policy version, invalidating intents signed under the old policy.</p></div>
+    </div>
+  </section>
+
+  <section id="proof" aria-labelledby="proof-h">
+    <h2 id="proof-h">Live chain proof</h2>
+    <p class="lede">Deployed on Base Sepolia (chain 84532). The panel below reads the contract's recent approval and block events straight from the chain. If the RPC is unreachable, it falls back to the recorded attack-run transactions.</p>
+    <div id="contracts" class="contracts"></div>
+    <div id="liveEvents" class="events"><p class="muted">Loading on-chain events…</p></div>
+  </section>
+
+  <section id="honesty" aria-labelledby="honesty-h">
+    <h2 id="honesty-h">What is real and what is not</h2>
+    <table class="honest">
+      <thead><tr><th>Layer</th><th>Real</th><th>Simulated / testnet</th></tr></thead>
+      <tbody>
+        <tr><td>Chain</td><td>Base Sepolia deployment; every approval and refusal is a real transaction</td><td>Testnet, not mainnet</td></tr>
+        <tr><td>Money</td><td>Contract-enforced transfers of the demo token</td><td>tUSD is a test token with no value; amounts model a $1,000 treasury</td></tr>
+        <tr><td>Agents</td><td>Real registered keys signing real EIP-712 intents; rogue key is genuinely compromised in the run</td><td>Agent "decisions" are scripted strategies, not a live LLM, so the run is reproducible</td></tr>
+        <tr><td>Baseline</td><td>Real contract (<code>NaiveAgentWallet</code>) drained by the same key</td><td>Deliberately naive comparator representing prompt-only guards</td></tr>
+        <tr><td>Approvals</td><td>Governor actions (quarantine lift) are real transactions</td><td>Governor is one key in the demo; production wants a multisig</td></tr>
+      </tbody>
+    </table>
+    <p class="weakness"><strong>Known weakness, quantified:</strong> caps use fixed epoch windows, so an agent can spend up to 2× its epoch cap across a window boundary (end of epoch N + start of epoch N+1). Per-transaction and velocity caps bound the burst; the production fix is rolling-window accounting, which costs more storage writes per spend. The contract is unaudited and testnet-only.</p>
+  </section>
+
+  <section id="rubric" aria-labelledby="rubric-h">
+    <h2 id="rubric-h">Built to the rubric</h2>
+    <table class="honest">
+      <thead><tr><th>Criterion</th><th>Weight</th><th>Evidence</th></tr></thead>
+      <tbody>
+        <tr><td>Technical Architecture &amp; Engineering Depth</td><td>35%</td><td>Five-layer design, EIP-712 intents, hierarchical caps, reservation anti-race accounting, timelocked raises, auto-quarantine, full Hardhat test suite</td></tr>
+        <tr><td>Innovation &amp; Originality</td><td>25%</td><td>Identical-attack A/B eval vs a prompt-only baseline; quarantine circuit breaker; asymmetric cap changes</td></tr>
+        <tr><td>Real-World Utility &amp; Scalability</td><td>25%</td><td>Ops teams running agent fleets that buy data, compute, and services; fleet isolation under attack; per-spend gas cost measured in the proof file</td></tr>
+        <tr><td>Execution &amp; Demo Clarity</td><td>15%</td><td>This page: one-click attack replay, live chain proof, walkthrough video, complete Devpost package</td></tr>
+      </tbody>
+    </table>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <p>CapFleet · Zyrelyx Global AI Hackathon entry · Solo build by George Agbe, Dec 1–7, 2026 · Testnet only, unaudited, no real funds.</p>
+  <p id="repoLink"></p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
